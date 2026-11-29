@@ -487,8 +487,9 @@ EXT2_IOC_SETFLAGS = 0x40086602
 EXT4_CASEFOLD_FL = 0x40000000
 
 def set_dir_casefold_bit(dir_path):
-    dr = os.open(dir_path, 0o644)
-    if dr < 0:
+    try:
+        dr = os.open(dir_path, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    except OSError:
         return
     try:
         dat = array.array('I', [0])
@@ -498,7 +499,8 @@ def set_dir_casefold_bit(dir_path):
     except (OSError, IOError):
         #no problem
         pass
-    os.close(dr)
+    finally:
+        os.close(dr)
 
 def get_replace_reg_value(file, key, name, new_value=None):
     if not file_exists(file, follow_symlinks=True):
@@ -1682,7 +1684,11 @@ class Session:
             if "SteamGameId" not in os.environ:
                 return False
 
-            lfile_path = basedir + "/steam-" + os.environ["SteamGameId"] + ".log"
+            game_id = os.environ["SteamGameId"]
+            #SteamGameId is used in a file name; refuse anything that could escape basedir
+            if not game_id or "/" in game_id or game_id in (".", ".."):
+                return False
+            lfile_path = basedir + "/steam-" + game_id + ".log"
 
             if file_exists(lfile_path, follow_symlinks=False):
                 os.remove(lfile_path)
