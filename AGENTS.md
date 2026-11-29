@@ -6,7 +6,7 @@ of upstream.
 ## AI contributions
 
 - LLM/AI-assisted contributions are allowed in this fork, including the Wine submodule.
-- AI-assisted commits must include a `Co-Authored-By` trailer that identifies the model.
+- AI attribution trailers on commits are not required.
 - Upstream Valve Proton and Wine do not accept LLM/AI contributions. Do not submit
   AI-assisted changes from this fork to either project.
 
