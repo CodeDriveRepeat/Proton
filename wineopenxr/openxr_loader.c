@@ -1640,8 +1640,17 @@ XrResult WINAPI xrGetVulkanDeviceExtensionsKHR(XrInstance instance, XrSystemId s
     params.buffer = buffer;
     UNIX_CALL_CHECKED(xrGetVulkanDeviceExtensionsKHR, &params);
 
+    if (params.result == XR_SUCCESS && bufferCapacityInput
+            && bufferCapacityInput < sizeof(WINE_VULKAN_DEVICE_EXTENSION_NAME))
+    {
+        /* the runtime's list fit, but the name we substitute for it does not */
+        *bufferCountOutput = sizeof(WINE_VULKAN_DEVICE_EXTENSION_NAME);
+        return XR_ERROR_SIZE_INSUFFICIENT;
+    }
+
     if (params.result == XR_SUCCESS && bufferCapacityInput)
     {
+        buffer[bufferCapacityInput - 1] = 0;
         __wine_set_unix_env(WINE_VULKAN_DEVICE_VARIABLE, buffer);
         strcpy(buffer, WINE_VULKAN_DEVICE_EXTENSION_NAME);
         *bufferCountOutput = sizeof(WINE_VULKAN_DEVICE_EXTENSION_NAME);
