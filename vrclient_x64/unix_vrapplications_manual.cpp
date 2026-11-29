@@ -1,6 +1,8 @@
 #include "unix_private.h"
 
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 #include <limits.h>
 #include <sys/stat.h>
@@ -16,6 +18,18 @@ static char *prev_slash( char *s, char *end )
     while (end != s && *--end != '/')
         ;
     return end == s ? nullptr : end;
+}
+
+/* Write str as a single-quoted shell word so the script never expands it. */
+static void fprint_shell_quoted( FILE *f, const char *str )
+{
+    fputc( '\'', f );
+    for (; *str; ++str)
+    {
+        if (*str == '\'') fputs( "'\\''", f );
+        else fputc( *str, f );
+    }
+    fputc( '\'', f );
 }
 
 template< typename Iface, typename Params >
@@ -58,7 +72,8 @@ static NTSTATUS IVRApplications_LaunchInternalProcess( Iface *iface, Params *par
         "STEAM_COMPAT_TRANSCODED_MEDIA_PATH",
     };
     char *preloader_path = NULL, *wine_path = NULL, *app_path = NULL, *work_dir = NULL, *s, *sgi;
-    char args[64], script_fn[64], log_str[256];
+    char args[64], script_fn[64], log_path[256];
+    int fd;
     unsigned int i;
     ssize_t len;
     FILE *f;
@@ -88,36 +103,66 @@ static NTSTATUS IVRApplications_LaunchInternalProcess( Iface *iface, Params *par
     work_dir = vrclient_dos_to_unix_path( params->pchWorkingDirectory );
     TRACE( "work_dir %s.\n", debugstr_a(work_dir));
 
-    sprintf( script_fn, "/tmp/vrclient_run_env_%d.txt", getpid() );
-    sprintf( args, "-c %s", script_fn );
+    /* mkstemp() creates the file exclusively with mode 0600, so another user cannot
+     * pre-create it or redirect it through a symlink. */
+    strcpy( script_fn, "/tmp/vrclient_run_env_XXXXXX" );
+    if ((fd = mkstemp( script_fn )) == -1) goto done;
+    snprintf( args, sizeof(args), "-c %s", script_fn );
 
-    if (!(f = fopen( script_fn, "w" ))) goto done;
+    if (!(f = fdopen( fd, "w" )))
+    {
+        close( fd );
+        unlink( script_fn );
+        goto done;
+    }
     fprintf( f, "#! /bin/bash\n\n" );
     for (i = 0; i < ARRAY_SIZE(pass_env); ++i)
     {
-        if (s = getenv( pass_env[i]))
-            fprintf( f, "export %s=\"%s\"\n", pass_env[i], s );
+        if ((s = getenv( pass_env[i] )))
+        {
+            fprintf( f, "export %s=", pass_env[i] );
+            fprint_shell_quoted( f, s );
+            fputc( '\n', f );
+        }
         else
             fprintf( f, "unset %s\n", pass_env[i] );
     }
-    fprintf( f, "export WINELOADERNOEXEC=1\n", pass_env[i], s );
+    fprintf( f, "export WINELOADERNOEXEC=1\n" );
 
     fprintf( f, "rm -- \"$0\"\n" );
-    *log_str = 0;
+    *log_path = 0;
     if (getenv( "PROTON_LOG" ) && (s = getenv( "HOME" )) && (sgi = getenv( "SteamGameId" ))
-        && strlen( s ) + strlen( sgi ) + 16 < sizeof(log_str))
+        && !strchr( sgi, '/' ) && snprintf( log_path, sizeof(log_path), "%s/steam-%s.log", s, sgi ) < (int)sizeof(log_path))
     {
-        sprintf( log_str, "%s/steam-%s.log", s, sgi );
-        if (!access( log_str, W_OK ))
-            sprintf( log_str, ">>%s/steam-%s.log 2>&1", s, sgi );
-        else
-            *log_str = 0;
+        if (access( log_path, W_OK )) *log_path = 0;
     }
-    if (!*log_str) strcpy( log_str, ">& /dev/null" );
-    fprintf( f, "\nexec \"%s\" \"%s\" \"%s\" %s %s\n",
-             preloader_path, wine_path, app_path, params->pchArguments, log_str );
-    fclose(f);
-    if (chmod( script_fn, 0755 )) goto done;
+    else *log_path = 0;
+
+    fputs( "\nexec ", f );
+    fprint_shell_quoted( f, preloader_path );
+    fputc( ' ', f );
+    fprint_shell_quoted( f, wine_path );
+    fputc( ' ', f );
+    fprint_shell_quoted( f, app_path );
+    /* pchArguments is a command line and is intentionally left for the shell to split */
+    fprintf( f, " %s ", params->pchArguments ? params->pchArguments : "" );
+    if (*log_path)
+    {
+        fputs( ">>", f );
+        fprint_shell_quoted( f, log_path );
+        fputs( " 2>&1\n", f );
+    }
+    else fputs( ">& /dev/null\n", f );
+    if (fclose( f ))
+    {
+        unlink( script_fn );
+        goto done;
+    }
+    if (chmod( script_fn, 0700 ))
+    {
+        unlink( script_fn );
+        goto done;
+    }
     params->_ret = iface->LaunchInternalProcess( "/bin/bash", args, work_dir );
     if (!params->_ret)
     {
