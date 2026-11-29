@@ -994,6 +994,11 @@ char *steamclient_dos_to_unix_path( const char *src, int is_url )
     {
         if (strncmp( src, file_prot, 7 ) != 0)
         {
+            if (strlen( src ) + 1 > sizeof(buffer))
+            {
+                ERR( "Buffer is too short.\n" );
+                return NULL;
+            }
             strcpy( dst, src );
             goto done;
         }
@@ -1014,10 +1019,15 @@ char *steamclient_dos_to_unix_path( const char *src, int is_url )
         if (is_url) while (*src == '/') ++src;
         if (is_url && (p = strpbrk( src, "#?" ))) file_part_len = p - src;
         else                                      file_part_len = strlen( src );
+        if (file_part_len > PATH_MAX - 4 - 1)
+        {
+            ERR( "Path is too long: %s\n", debugstr_a(src) );
+            return NULL;
+        }
         r = ntdll_umbstowcs( src, file_part_len, srcW + 4, PATH_MAX - 4 - 1 );
         if (r)
         {
-            srcW[4 + file_part_len] = 0;
+            srcW[4 + r] = 0;
             if (is_url) url_unescape( srcW + 4 );
             collapse_path( srcW, 4 );
             unix_path = get_unix_file_name( srcW );
@@ -1036,8 +1046,8 @@ char *steamclient_dos_to_unix_path( const char *src, int is_url )
             len = strlen( buffer ) + strlen( src ) - file_part_len;
             if (len + 1 > sizeof(buffer))
             {
-                ERR( "Buffer is too short.\n", src );
-                goto done;
+                ERR( "Buffer is too short.\n" );
+                return NULL;
             }
             strcat( dst, src + file_part_len );
         }
@@ -1047,6 +1057,12 @@ char *steamclient_dos_to_unix_path( const char *src, int is_url )
         /* relative path, just fix up backslashes */
         const char *s;
         char *d;
+
+        if (strlen( src ) + 1 > sizeof(buffer) - (dst - buffer))
+        {
+            ERR( "Buffer is too short.\n" );
+            return NULL;
+        }
 
         for (s = src, d = dst; *s; ++s, ++d)
         {

@@ -342,12 +342,13 @@ static BOOL try_recover_eadesktop_symlink(void)
     {
         if (!(ff.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
         if (!strcmp( ff.cFileName, "." ) || !strcmp( ff.cFileName, ".." )) continue;
-        sprintf( path, "C:\\Program Files\\Electronic Arts\\EA Desktop\\%s\\EA Desktop\\Link2EA.exe", ff.cFileName );
+        if (snprintf( path, sizeof(path), "C:\\Program Files\\Electronic Arts\\EA Desktop\\%s\\EA Desktop\\Link2EA.exe",
+                      ff.cFileName ) >= sizeof(path)) continue;
         file = CreateFileA( path, GENERIC_READ,
                             FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, 0 );
         if (file == INVALID_HANDLE_VALUE) continue;
         CloseHandle( file );
-        sprintf( path, "%s\\EA Desktop", ff.cFileName );
+        if (snprintf( path, sizeof(path), "%s\\EA Desktop", ff.cFileName ) >= sizeof(path)) continue;
         if (CreateSymbolicLinkA( "C:\\Program Files\\Electronic Arts\\EA Desktop\\EA Desktop", path,
                                  SYMBOLIC_LINK_FLAG_DIRECTORY | SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE ))
         {
@@ -501,6 +502,11 @@ static HANDLE run_process(BOOL *should_await, BOOL game_process)
         }
 
         dos = wine_get_dos_file_name(scratchA);
+        if (!dos)
+        {
+            WINE_ERR("Failed to convert %s to a DOS path\n", wine_dbgstr_a(scratchA));
+            goto run;
+        }
 
         CoInitialize(NULL);
 
@@ -512,6 +518,11 @@ static HANDLE run_process(BOOL *should_await, BOOL game_process)
         }
 
         new_cmdline = malloc((wcslen(dos) + 3 + wcslen(remainder) + 1) * sizeof(WCHAR));
+        if (!new_cmdline)
+        {
+            WINE_ERR("Out of memory\n");
+            goto run;
+        }
         wcscpy(new_cmdline, dquoteW);
         wcscat(new_cmdline, dos);
         wcscat(new_cmdline, dquoteW);
