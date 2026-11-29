@@ -1626,6 +1626,13 @@ class Session:
         #set PROTON_GST_C_VORBIS=1 to go back to the C decoder
         if not nonzero(self.env.get("PROTON_GST_C_VORBIS", "0")):
             ranks = "lewtondec:257"
+        else:
+            ranks = ""
+        #opt-in: prefer the memory-safe Rust MP4 demuxer over qtdemux (rank PRIMARY, 256).
+        #Not the default yet because it does not support HEVC video.
+        if nonzero(self.env.get("PROTON_GST_RS_MP4DEMUX", "0")):
+            ranks = ",".join(r for r in (ranks, "rsmp4demux:257") if r)
+        if ranks:
             if self.env.get("GST_PLUGIN_FEATURE_RANK"):
                 ranks += "," + self.env["GST_PLUGIN_FEATURE_RANK"]
             self.env["GST_PLUGIN_FEATURE_RANK"] = ranks

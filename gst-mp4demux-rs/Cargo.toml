@@ -1,0 +1,25 @@
+[package]
+name = "gst-plugin-rsmp4demux"
+version = "0.1.0"
+edition = "2021"
+license = "MPL-2.0"
+description = "Memory-safe MP4 demuxer for Proton, built on mp4parse"
+repository = "https://github.com/CodeDriveRepeat/Proton"
+
+[dependencies]
+gst = { version = "0.23", package = "gstreamer", features = ["v1_18"] }
+gst-base = { version = "0.23", package = "gstreamer-base", features = ["v1_18"] }
+mp4parse = "0.17.0"
+
+[build-dependencies]
+gst-plugin-version-helper = "0.8"
+
+[lib]
+name = "gstrsmp4demux"
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
+[profile.release]
+lto = "thin"
+opt-level = 2
+panic = "unwind"

@@ -383,6 +383,32 @@ $(OBJ)/.gst_plugins_rs-aarch64-post-build:
 	cp -a $(GST_PLUGINS_RS_aarch64_OBJ)/aarch64-unknown-linux-gnu/release/libgstlewton.so $(GST_PLUGINS_RS_aarch64_DST)/lib/aarch64-linux-gnu/gstreamer-1.0/
 	touch $@
 
+##
+## rsmp4demux (memory-safe MP4 demuxer, see gst-mp4demux-rs/)
+##
+
+GST_RSMP4DEMUX_DEPENDS = gst_orc gstreamer gst_base
+
+$(eval $(call rules-source,gst_rsmp4demux,$(SRCDIR)/gst-mp4demux-rs))
+$(eval $(call rules-cargo,gst_rsmp4demux,i386,unix))
+$(eval $(call rules-cargo,gst_rsmp4demux,x86_64,unix))
+$(eval $(call rules-cargo,gst_rsmp4demux,aarch64,unix))
+
+$(OBJ)/.gst_rsmp4demux-x86_64-post-build:
+	mkdir -p $(GST_RSMP4DEMUX_x86_64_DST)/lib/x86_64-linux-gnu/gstreamer-1.0/
+	cp -a $(GST_RSMP4DEMUX_x86_64_OBJ)/x86_64-unknown-linux-gnu/release/libgstrsmp4demux.so $(GST_RSMP4DEMUX_x86_64_DST)/lib/x86_64-linux-gnu/gstreamer-1.0/
+	touch $@
+
+$(OBJ)/.gst_rsmp4demux-i386-post-build:
+	mkdir -p $(GST_RSMP4DEMUX_i386_DST)/lib/i386-linux-gnu/gstreamer-1.0/
+	cp -a $(GST_RSMP4DEMUX_i386_OBJ)/i686-unknown-linux-gnu/release/libgstrsmp4demux.so $(GST_RSMP4DEMUX_i386_DST)/lib/i386-linux-gnu/gstreamer-1.0/
+	touch $@
+
+$(OBJ)/.gst_rsmp4demux-aarch64-post-build:
+	mkdir -p $(GST_RSMP4DEMUX_aarch64_DST)/lib/aarch64-linux-gnu/gstreamer-1.0/
+	cp -a $(GST_RSMP4DEMUX_aarch64_OBJ)/aarch64-unknown-linux-gnu/release/libgstrsmp4demux.so $(GST_RSMP4DEMUX_aarch64_DST)/lib/aarch64-linux-gnu/gstreamer-1.0/
+	touch $@
+
 
 ##
 ## Vulkan-Headers
